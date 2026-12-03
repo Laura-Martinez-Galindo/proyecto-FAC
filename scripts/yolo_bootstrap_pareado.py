@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Diferencias pareadas entre versiones del dataset (sin_hud - original, denoised - sin_hud), con las MISMAS
+"""Diferencias pareadas entre versiones del dataset (sin_hud - original, denoised - sin_hud, conhud_grano, original_prep...), con las MISMAS
 imagenes remuestreadas en cada repeticion del bootstrap. Si el intervalo del 95 % no contiene 0, la
 diferencia no se explica solo por que imagenes quedaron en test.
 Uso: python scripts/yolo_bootstrap_pareado.py --split config/splits/sin_fuga_93grupos.csv \
@@ -18,10 +18,17 @@ test = [Path(r["imagen"]).stem for r in csv.DictReader(open(a.split, encoding="u
 sizes = {im: ((1920, 1080) if im.startswith("video1") else (1280, 720)) for im in test}
 filas = []
 for cfg in ["heavy_aug", "warm_restart"]:
-    st = {ds: cargar(Path(a.runs) / cfg / ds / "test" / "predictions.json", test, Path(a.labels), sizes) for ds in ["original", "sin_hud", "denoised"]}
+    hay = [ds for ds in ["original", "sin_hud", "denoised", "conhud_grano", "original_prep"]
+           if (Path(a.runs) / cfg / ds / "test" / "predictions.json").exists()]
+    st = {ds: cargar(Path(a.runs) / cfg / ds / "test" / "predictions.json", test, Path(a.labels), sizes) for ds in hay}
     rng = np.random.default_rng(1)
     idxs = [rng.integers(0, len(test), len(test)) for _ in range(a.n)]
-    for a_, b_ in [("sin_hud", "original"), ("denoised", "sin_hud"), ("denoised", "original")]:
+    pares = [("sin_hud", "original"), ("denoised", "sin_hud"), ("denoised", "original"),
+             ("conhud_grano", "original"),     # limpieza de ruido sin quitar el HUD
+             ("denoised", "conhud_grano"),     # quitar el HUD sobre imagenes ya limpias
+             ("original_prep", "original"),    # preprocesamiento del articulo (mediana + CLAHE)
+             ("denoised", "original_prep")]    # nuestra limpieza frente a la del articulo
+    for a_, b_ in [(x, y) for x, y in pares if x in st and y in st]:
         pa, pb = metricas(st[a_], range(len(test)), 5), metricas(st[b_], range(len(test)), 5)
         ba = [metricas(st[a_], i, 5) for i in idxs]; bb = [metricas(st[b_], i, 5) for i in idxs]
         for c in ["todas"] + list(range(5)):
