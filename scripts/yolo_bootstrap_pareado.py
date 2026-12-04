@@ -18,7 +18,7 @@ test = [Path(r["imagen"]).stem for r in csv.DictReader(open(a.split, encoding="u
 sizes = {im: ((1920, 1080) if im.startswith("video1") else (1280, 720)) for im in test}
 filas = []
 for cfg in ["heavy_aug", "warm_restart"]:
-    hay = [ds for ds in ["original", "sin_hud", "denoised", "conhud_grano", "original_prep", "denoised_prep", "sin_hud_prep"]
+    hay = [ds for ds in ["original", "sin_hud", "denoised", "conhud_grano", "original_prep", "denoised_prep", "sin_hud_prep", "conhud_grano_prep", "prep_denoised"]
            if (Path(a.runs) / cfg / ds / "test" / "predictions.json").exists()]
     st = {ds: cargar(Path(a.runs) / cfg / ds / "test" / "predictions.json", test, Path(a.labels), sizes) for ds in hay}
     rng = np.random.default_rng(1)
@@ -30,7 +30,11 @@ for cfg in ["heavy_aug", "warm_restart"]:
              ("denoised", "original_prep"),    # nuestra limpieza frente a la del articulo
              ("denoised_prep", "denoised"),    # mediana + CLAHE despues de nuestra limpieza
              ("sin_hud_prep", "sin_hud"),      # mediana + CLAHE sin nuestra limpieza de ruido
-             ("denoised_prep", "original_prep")]
+             ("denoised_prep", "original_prep"),
+             ("conhud_grano_prep", "conhud_grano"),  # mediana + CLAHE sobre la version limpia con HUD
+             ("prep_denoised", "denoised"),          # mediana + CLAHE ANTES de la limpieza (modelos reentrenados)
+             ("prep_denoised", "denoised_prep"),     # antes frente a despues de la limpieza
+             ("prep_denoised", "sin_hud_prep")]      # con y sin limpieza, ambas con mediana + CLAHE
     for a_, b_ in [(x, y) for x, y in pares if x in st and y in st]:
         pa, pb = metricas(st[a_], range(len(test)), 5), metricas(st[b_], range(len(test)), 5)
         ba = [metricas(st[a_], i, 5) for i in idxs]; bb = [metricas(st[b_], i, 5) for i in idxs]

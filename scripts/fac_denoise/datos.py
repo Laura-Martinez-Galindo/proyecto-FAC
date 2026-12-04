@@ -84,6 +84,22 @@ def cargar_config() -> dict:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
+# Variante "mediana + CLAHE antes de limpiar" (ablacion): con FAC_PREPROC=iet todos los frames que entrega
+# Fuente pasan primero por el preprocesamiento del articulo IET (scripts/preprocesar_iet.py). original() entrega
+# entonces el frame SIN HUD (compuesto) preprocesado, que es lo que vera el modelo en la inferencia.
+PREPROC = os.environ.get("FAC_PREPROC", "") == "iet"
+
+
+def _preproc(im):
+    if im is None or not PREPROC:
+        return im
+    from preprocesar_iet import preprocesar  # scripts/ ya esta en sys.path
+    if im.shape[2] == 1:
+        return preprocesar(im[..., 0], 3, 2.0, 8, 0.01)[0][..., None]
+    bgr = np.ascontiguousarray(im[..., ::-1])
+    return np.ascontiguousarray(preprocesar(bgr, 3, 2.0, 8, 0.01)[0][..., ::-1])
+
+
 class Fuente:
     def __init__(self, video: str, dilatar: int = 2, suavizar: float = 1.5, margen_hud: int = 8):
         cfg = cargar_config()
@@ -107,6 +123,12 @@ class Fuente:
                 f"sin_hud={len(self.idx_sin)}")
 
     def original(self, k: int, canales: int):
+        if PREPROC:  # sin HUD y luego mediana + CLAHE; si falta el compuesto, el original preprocesado
+            im = self.compuesto(k, canales)
+            if im is not None:
+                return im
+            p = self.idx_orig.get(k)
+            return None if p is None else _preproc(leer(p, canales))
         p = self.idx_orig.get(k)
         return None if p is None else leer(p, canales)
 
@@ -144,7 +166,7 @@ class Fuente:
             a = np.maximum(a, cv2.GaussianBlur(a, (0, 0), self.suavizar))
         a = a[..., None]
         out = np.clip(np.rint(base.astype(np.float32) * (1 - a) + sin.astype(np.float32) * a), 0, 255).astype(np.uint8)
-        return a_canales(out, canales)
+        return _preproc(a_canales(out, canales))
 
 
 # ---------------------------------------------------------------------------
