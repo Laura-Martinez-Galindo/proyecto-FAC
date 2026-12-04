@@ -23,7 +23,7 @@ import numpy as np
 def preprocesar(img: np.ndarray, kernel: int, clip: float, rejilla: int, umbral: float) -> tuple[np.ndarray, bool]:
     gris = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
     extremos = np.count_nonzero((gris < 30) | (gris > 225)) / gris.size
-    con_mediana = extremos > umbral
+    con_mediana = bool(extremos > umbral)
     if con_mediana:
         img = cv2.medianBlur(img, kernel)
     clahe = cv2.createCLAHE(clipLimit=clip, tileGridSize=(rejilla, rejilla))
@@ -61,7 +61,7 @@ def main():
             raise SystemExit(f"!! no se pudo leer {p}")
         out, m = preprocesar(img, a.kernel, a.clip, a.rejilla, a.umbral)
         cv2.imwrite(str(sal / "images" / p.name), out)
-        n += 1; med += m
+        n += 1; med += int(m)
     r = dict(imagenes=n, con_mediana=med, kernel=a.kernel, clip=a.clip, rejilla=a.rejilla, umbral=a.umbral)
     (sal / "resumen.json").write_text(json.dumps(r, indent=2), encoding="utf-8")
     print(json.dumps(r))

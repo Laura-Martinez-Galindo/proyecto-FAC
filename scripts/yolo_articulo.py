@@ -49,8 +49,11 @@ def sin_cuarto_vuelo(datos: Path) -> Path:
                 continue
             lab = datos / p / "labels" / (im.stem + ".txt")
             for src, d in ((im, dest / p / "images" / im.name), (lab, dest / p / "labels" / lab.name)):
-                if src.exists() and not d.exists():
-                    d.symlink_to(src.resolve())
+                if src.exists() and not d.is_symlink():
+                    try:
+                        d.symlink_to(src.resolve())
+                    except FileExistsError:  # otra tarea del arreglo lo creo al mismo tiempo
+                        pass
     return dest
 
 
